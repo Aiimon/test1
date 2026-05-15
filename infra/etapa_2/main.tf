@@ -254,7 +254,7 @@ resource "aws_instance" "innovatech_db" {
         docker run -d \
         --name mysql \
         -e MYSQL_ROOT_PASSWORD=root \
-        -e MYSQL_DATABASE=asistencia_db \
+        -e MYSQL_DATABASE=innovatech_db \
         -e MYSQL_ROOT_HOST=% \
         -p 3306:3306 \
         --log-opt max-size=10m \
@@ -262,6 +262,19 @@ resource "aws_instance" "innovatech_db" {
         mysql:8-oracle \
         --bind-address=0.0.0.0 \
         --performance-schema=OFF
+
+        # Esperar a que MySQL arranque completamente
+        sleep 30
+
+        # Crear usuario para la aplicación
+        docker exec mysql mysql -uroot -proot -e "
+        CREATE USER IF NOT EXISTS 'innovatech_user_db'@'%' IDENTIFIED BY 's38Jshf&27!';
+
+        GRANT ALL PRIVILEGES ON innovatech_db.* TO 'innovatech_user_db'@'%';
+
+        FLUSH PRIVILEGES;
+        "
+
         EOF
         
     tags = {
