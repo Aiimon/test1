@@ -1,345 +1,398 @@
 terraform {
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = "~> 5.0"
+    required_providers {
+        aws = {
+            source  = "hashicorp/aws"
+            version = "~> 5.0"
+        }
     }
-  }
 }
 
 provider "aws" {
-  region = var.aws_region
+    region = var.aws_region
 }
 
-# VPC _______________________________________________________________________
-resource "aws_vpc" "innovatech_vpc" {
-    cidr_block              = "10.0.0.0/16"
-    enable_dns_hostnames    = true
+/*----------Data de los Repositorios----------*/
+data "aws_ecr_repository" "backend_ventas_repo" {
+  name = "devops-ev2-itech-backend_ventas"
 }
 
-resource "aws_internet_gateway" "innovatech_igw" {
-  vpc_id = aws_vpc.innovatech_vpc.id
+data "aws_ecr_repository" "backend_api_repo" {
+  name = "devops-ev2-itech-backend_api"
 }
 
-# Red publica ---------------------------------------------------------------
-resource "aws_subnet" "public" {
-  vpc_id                    = aws_vpc.innovatech_vpc.id
-  cidr_block                = "10.0.1.0/24"
-  availability_zone         = "${var.aws_region}"
-  map_public_ip_on_launch   = true
-}
-resource "aws_route_table" "public" {
-  vpc_id = aws_vpc.innovatech_vpc.id
-
-  route {
-    cidr_block = "0.0.0.0/0"
-    gateway_id = aws_internet_gateway.innovatech_igw.id
-  }
-}
-resource "aws_route_table_association" "public" {
-  subnet_id      = aws_subnet.public.id
-  route_table_id = aws_route_table.public.id
+data "aws_ecr_repository" "frontend_repo" {
+  name = "devops-ev2-itech-frontend"
 }
 
-# Red privada ---------------------------------------------------------------
-resource "aws_subnet" "private" {
-  vpc_id                    = aws_vpc.innovatech_vpc.id
-  cidr_block                = "10.0.2.0/24"
-  availability_zone         = "${var.aws_region}a"
-}
-resource "aws_route_table" "private" {
-  vpc_id = aws_vpc.innovatech_vpc.id
-}
-resource "aws_route_table_association" "private" {
-  subnet_id      = aws_subnet.private.id
-  route_table_id = aws_route_table.private.id
-}
+/*----------Creando la VPC----------*/
 
-# SECURITY GROUPS ___________________________________________________________
-resource "aws_security_group" "frontend_sg" {
-  name = "frontend_sg"
-  description = "Permite coneccion HTTP desde internet"
-  vpc_id = module.vpc.vpc_id
+resource "aws_vpc" "main_vpc" {
+    cidr_block = "10.0.0.0/16"
 
-  ingress {
-    #el puerto 80 es el HTTP
-    from_port   = 80
-    to_port     = 80
-    protocol    = "tcp"
-    cidr_blocks = [ "0.0.0.0/0" ]
-  }
+    enable_dns_hostnames = true
+    enable_dns_support = true
 
-  ingress {
-    #el puerto 22 es el SSH
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = [ "0.0.0.0/0" ]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = [ "0.0.0.0/0" ]
-  }
-}
-
-#---------------------------------------------------------------------------------------------
-resource "aws_security_group" "backend_sg" {
-  name = "backend_sg"
-  description = "Permite coneccion a traves del frontend"
-  vpc_id = module.vpc.vpc_id
-
-  ingress {
-    from_port   = 8080
-    to_port     = 8080
-    protocol    = "tcp"
-    security_groups = [ aws_security_group.frontend_sg.id ]
-  }
-
-  ingress {
-    #el puerto 22 es el SSH
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    security_groups = [ aws_security_group.frontend_sg.id ]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = [ "0.0.0.0/0" ]
-  }
-}
-
-#---------------------------------------------------------------------------------------------
-resource "aws_security_group" "database_sg" {
-  name = "database_sg"
-  description = "Permite coneccion desde el backend"
-  vpc_id = module.vpc.vpc_id
-
-  ingress {
-    from_port   = 3306
-    to_port     = 3306
-    protocol    = "tcp"
-    security_groups = [ aws_security_group.backend_sg.id ]
-  }
-
-  ingress {
-    #el puerto 22 es el SSH
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    security_groups = [ aws_security_group.backend_sg.id ]
-  }
-
-  egress {
-    from_port   = 0
-    to_port     = 0
-    protocol    = "-1"
-    cidr_blocks = [ "0.0.0.0/0" ]
-  }
-}
-
-# ECR _(creado en etapa 1)___________________________________________________
-
-# EC2 MYSQL _________________________________________________________________
-data "aws_ami" "amazon_linux"{
-  most_recent = true
-  owners      = ["amazon"]
-  filter {
-    name   = "filtro_ec2_bdd"
-    values = ["al2023-ami-*-x86_64"]
-  }
-}
-resource "aws_instance" "innovatech_db" {
-  ami = data.aws_ami.amazon_linux.id
-  instance_type = "t3.micro"
-  subnet_id = aws_subnet.private.id
-  vpc_security_group_ids = [aws_security_group.database_sg.id]
-  key_name = var.key_pair_name
-
-  # Aumentar el volumen 
-  root_block_device{
-    volume_size = 20
-    volume_type = "gp3"
-  }
-  user_data = <<-EOF
-    #!/bin/bash
-
-    yum update -y
-    yum install -y docker
-
-    systemctl start docker
-    systemctl enable docker
-
-    # Esperar a que Docker esté realmente listo
-    until docker info > /dev/null 2>&1; do
-      echo "Esperando Docker..."
-      sleep 3
-    done
-
-    # Limpiar espacio por si acaso
-    docker system prune -af
-
-    # Levantar MySQL optimizado
-    docker run -d \
-    --name mysql \
-    -e MYSQL_ROOT_PASSWORD=root \
-    -e MYSQL_DATABASE=asistencia_db \
-    -e MYSQL_ROOT_HOST=% \
-    -p 3306:3306 \
-    --log-opt max-size=10m \
-    --log-opt max-file=3 \
-    mysql:8-oracle \
-    --bind-address=0.0.0.0 \
-    --performance-schema=OFF
-    EOF
-    
     tags = {
-      Name = "${var.project_name}-mysql"
+        Name = "innovatech-vpc"
+    }
+}
+resource "aws_internet_gateway" "igw" {
+    vpc_id = aws_vpc.main_vpc.id
+
+    tags = {
+        Name = "innovatech-igw"
+    }
+}
+# Subred publica
+resource "aws_subnet" "public_subnet" {
+    vpc_id = aws_vpc.main_vpc.id
+
+    cidr_block = "10.0.1.0/24"
+
+    availability_zone = var.aws_region
+    map_public_ip_on_launch = true
+
+    tags = {
+      Name = "public-subnet"
+    }
+}
+# Subred privada
+resource "aws_subnet" "private_subnet" {
+    vpc_id = aws_vpc.main_vpc.id
+
+    cidr_block = "10.0.2.0/24"
+
+    availability_zone = var.aws_region
+
+    tags = {
+        Name = "private-subnet"
     }
 }
 
-# Cloud watch
-resource "aws_cloudwatch_log_group" "ecs" {
-  name = "/ecs/${var.project_name}"
-  retention_in_days = 7
+resource "aws_eip" "nat_eip" {
+    domain = "vpc"
 }
+resource "aws_nat_gateway" "nat" {
+    allocation_id = aws_eip.nat_eip.id
 
-# ECS _______________________________________________________________________
-resource "aws_ecs_cluster" "innova_tech_cluster" {
-  name = "${var.project_name}-cluster"
-}
-data "aws_iam_role" "lab"{
-  name = "LabRole"
-}
+    subnet_id = aws_subnet.public_subnet.id
 
-# TASK APP __________________________________________________________________
-resource "aws_ecs_task_definition" "app" {
-  family = "${var.project_name}-app"
-  network_mode = "awsvpc"
-  requires_compatibilities = ["FARGATE"]
-  cpu = "1024"
-  memory = "2048"
-  execution_role_arn = data.aws_iam_role.lab.arn
-
-  container_definitions = jsondecode([
-    {
-      name = "backend_venta"
-      image = "${url_repositorio_ventas}:latest"
-
-      portMappings = [{containerPort = 8080}]
-      healthCheck = {
-        command = ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health/readiness || exit 1"]
-        interval = 30
-        timeout = 5
-        retries = 5
-        startPeriod = 120
-      }
-      environment= [
-        {
-          name = "DB_HOST",
-          value = aws_instance.innovatech_db.private.ip
-        },{
-          name = "SPRING_DATASOURCE_URL"
-          value = "jdbc:mysql://${aws_instance.innovatech_db.private_ip}:3306/innovatech_db"
-        },{
-          name = "SPRING_DATASOURCE_USERNAME"
-          value = "root"
-        },{
-          name  = "SPRING_DATASOURCE_PASSWORD"
-          value = "root"
-        }
-      ]
-      logConfiguration = {
-        logDriver = "awslogs",
-        options = {
-          awslogs-group = aws_cloudwatch_log_group.ecs.name,
-          awslogs-region = var.aws_region,
-          awslogs-stream-prefix = "backend_ventas"
-        }
-      }
-    },{
-      name = "backend_api"
-      image = "${url_repositorio_api}:latest"
-
-      portMappings = [{containerPort = 8081}]
-      healthCheck = {
-        command = ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health/readiness || exit 1"]
-        interval = 30
-        timeout = 5
-        retries = 5
-        startPeriod = 120
-      }
-      environment= [
-        {
-          name = "DB_HOST",
-          value = aws_instance.innovatech_db.private.ip
-        },{
-          name = "SPRING_DATASOURCE_URL"
-          value = "jdbc:mysql://${aws_instance.innovatech_db.private_ip}:3306/innovatech_db"
-        },{
-          name = "SPRING_DATASOURCE_USERNAME"
-          value = "root"
-        },{
-          name  = "SPRING_DATASOURCE_PASSWORD"
-          value = "root"
-        }
-      ]
-      logConfiguration = {
-        logDriver = "awslogs",
-        options = {
-          awslogs-group = aws_cloudwatch_log_group.ecs.name,
-          awslogs-region = var.aws_region,
-          awslogs-stream-prefix = "backend_api"
-        }
-      }
-    },{
-      name = "frontend"
-      image = "${url_repositorio_frontend}:latest"
-
-      portMappings = [{containerPort = 80}]
-      dependsOn = [
-        {
-          containerName = "backend_api",
-          condition= "START"
-        }
-      ]
-      logConfiguration = {
-        logDriver= "awslogs",
-        options = {
-          awslogs-group         = aws_cloudwatch_log_group.ecs.name,
-          awslogs-region        = var.aws_region,
-          awslogs-stream-prefix = "frontend"
-        }
-      }
+    tags = {
+        Name = "innovatech-nat"
     }
-  ])
+    depends_on = [ aws_internet_gateway.igw ]
 }
 
-# SERVICE ___________________________________________________________________
-resource "aws_ecs_service" "app" {
-  name = "app"
-  cluster = aws_ecs_cluster.innova_tech_cluster.id
-  task_definition = aws_ecs_task_definition.app.arn
-  launch_type = "FARGATE"
-  desired_count = 1
+# Route Tables y asociaciones
+resource "aws_route_table" "public_rt" {
+    vpc_id = aws_vpc.main_vpc.id
 
-  force_new_deployment = true
+    route {
+        cidr_block = "0.0.0.0/0"
+        gateway_id = aws_internet_gateway.igw.id
+    }
+    tags = {
+        Name = "public-rt"
+    }
+}
+resource "aws_route_table_association" "public_asso" {
+    subnet_id = aws_subnet.public_subnet.id
+    route_table_id = aws_route_table.public_rt.id
+}
 
-  deployment_minimum_healthy_percent = 0
-  deployment_maximum_percent = 100
+resource "aws_route_table" "private_rt" {
+    vpc_id = aws_vpc.main_vpc.id
 
-  network_configuration {
-    subnets = [aws_subnet.public.id, aws_subnet.private.id]
-    security_groups = [
-      aws_security_group.frontend_sg.id,
-      aws_security_group.backend_sg.id,
-      aws_security_group.database_sg.id
-    ]
-    assign_public_ip = true
-  }
+    route {
+        cidr_block = "0.0.0.0/0"
+        nat_gateway_id = aws_nat_gateway.nat.id
+    }
+    tags = {
+        Name = "private-rt"
+    }
+}
+resource "aws_route_table_association" "private_asso" {
+    subnet_id = aws_subnet.private_subnet.id
+    route_table_id = aws_route_table.private_rt.id
+}
+
+/*----------Creando los SG----------*/
+resource "aws_security_group" "frontend_sg" {
+    name = "frontend-sg"
+    vpc_id = aws_vpc.main_vpc.id
+
+    ingress {
+        from_port = 80
+        to_port   = 80
+        protocol  = "tcp"
+        
+        cidr_blocks = ["0.0.0.0/0"]
+    }
+    egress {
+        from_port = 0
+        to_port   = 0
+        protocol  = "-1"
+        
+        cidr_blocks = ["0.0.0.0/0"]
+    }
+}
+
+resource "aws_security_group" "backend_api_sg" {
+    name = "backend-api-sg"
+    vpc_id = aws_vpc.main_vpc.id
+
+    ingress {
+        from_port = 8080
+        to_port   = 8080
+        protocol  = "tcp"
+
+        security_groups = [ aws_security_group.frontend_sg.id ]
+    }
+    egress {
+        from_port = 0
+        to_port   = 0
+        protocol  = "-1"
+
+        cidr_blocks = ["0.0.0.0/0"]
+    }
+}
+resource "aws_security_group" "backend_ventas_sg" {
+    name = "backend-ventas-sg"
+    vpc_id = aws_vpc.main_vpc.id
+
+    ingress {
+        from_port = 8081
+        to_port   = 8081
+        protocol  = "tcp"
+
+        security_groups = [ aws_security_group.backend_api_sg.id ]
+    }
+    egress {
+        from_port = 0
+        to_port   = 0
+        protocol  = "-1"
+
+        cidr_blocks = ["0.0.0.0/0"]
+    }
+}
+resource "aws_security_group" "database_sg" {
+    name = "database-sg"
+    vpc_id = aws_vpc.main_vpc.id
+
+    ingress {
+        from_port = 3306
+        to_port   = 3306
+        protocol  = "tcp"
+
+        security_groups = [ aws_security_group.backend_ventas_sg.id ]
+    }
+    egress {
+        from_port = 0
+        to_port   = 0
+        protocol  = "-1"
+
+        cidr_blocks = ["0.0.0.0/0"]
+    }
+}
+/*----------Cloud watch logs----------*/
+resource "aws_cloudwatch_log_group" "ecs_logs" {
+    name = "/ecs/innovatech"
+    retention_in_days = 7
+}
+/*----------ECS Cluster----------*/
+resource "aws_ecs_cluster" "main_cluster" {
+    name = "innovatech-cluster"
+}
+/*----------IAM Role----------*/
+data "aws_iam_role" "lab_role" {
+    name = "LabRole"
+}
+/*----------MySQL EC2----------*/
+data "aws_ami" "amazon_linux" {
+    most_recent = true
+    owners      = ["amazon"]
+
+    filter {
+        name   = "filtro_ec2_bdd"
+        values = ["al2023-ami-*-x86_64"]
+    }
+}
+
+resource "aws_instance" "innovatech_db" {
+    ami             = data.aws_ami.amazon_linux.id
+    instance_type   = "t3.micro"
+    subnet_id       = aws_subnet.private.id
+
+    vpc_security_group_ids = [aws_security_group.database_sg.id]
+
+    key_name = var.key_pair_name
+
+    # Aumentar el volumen 
+    root_block_device{
+        volume_size = 20
+        volume_type = "gp3"
+    }
+    user_data = <<-EOF
+        #!/bin/bash
+
+        yum update -y
+        yum install -y docker
+
+        systemctl start docker
+        systemctl enable docker
+
+        # Esperar a que Docker esté realmente listo
+        until docker info > /dev/null 2>&1; do
+        echo "Esperando Docker..."
+        sleep 3
+        done
+
+        # Limpiar espacio por si acaso
+        docker system prune -af
+
+        # Levantar MySQL optimizado
+        docker run -d \
+        --name mysql \
+        -e MYSQL_ROOT_PASSWORD=root \
+        -e MYSQL_DATABASE=asistencia_db \
+        -e MYSQL_ROOT_HOST=% \
+        -p 3306:3306 \
+        --log-opt max-size=10m \
+        --log-opt max-file=3 \
+        mysql:8-oracle \
+        --bind-address=0.0.0.0 \
+        --performance-schema=OFF
+        EOF
+        
+    tags = {
+        Name = "${var.project_name}-mysql"
+    }
+}
+
+/*----------Definicion de Tareas----------*/
+resource "aws_ecs_task_definition" "frontend_task" {
+    family                   = "frontend-task"
+    network_mode             = "awsvpc"
+    requires_compatibilities = ["FARGATE"]
+
+    cpu    = "1024"
+    memory = "2048"
+
+    execution_role_arn = data.aws_iam_role.lab_role.arn
+
+    container_definitions = jsonencode([
+        {
+            name = "frontend"
+            image = "${data.aws_ecr_repository.frontend_repo.repository_url}:latest"
+            essential = true
+
+            portMappings = [{ containerPort = 80 }]
+        }
+    ])
+}
+
+resource "aws_ecs_task_definition" "backend_api_task" {
+    family                   = "backend-api-task"
+    network_mode             = "awsvpc"
+    requires_compatibilities = ["FARGATE"]
+
+    cpu    = "1024"
+    memory = "2048"
+
+    execution_role_arn = data.aws_iam_role.lab_role.arn
+
+    container_definitions = jsonencode([
+        {
+            name = "backend-api"
+            image = "${data.aws_ecr_repository.backend_api_repo.repository_url}:latest"
+            essential = true
+            
+            portMappings = [{ containerPort = 8080 }]
+        }
+    ])
+}
+
+resource "aws_ecs_task_definition" "backend_ventas_task" {
+    family                   = "backend-ventas-task"
+    network_mode             = "awsvpc"
+    requires_compatibilities = ["FARGATE"]
+
+    cpu    = "1024"
+    memory = "2048"
+
+    execution_role_arn = data.aws_iam_role.lab_role.arn
+
+    container_definitions = jsonencode([
+        {
+            name = "backend-ventas"
+            image = "${data.aws_ecr_repository.backend_ventas_repo.repository_url}:latest"
+            essential = true
+            
+            portMappings = [{ containerPort = 8081 }]
+        }
+    ])
+}
+
+/*----------Definicion de Servicios ECS----------*/
+resource "aws_ecs_service" "frontend_service" {
+    name = "frontend-service"
+    cluster = aws_ecs_cluster.main_cluster.id
+    task_definition = aws_ecs_task_definition.frontend_task.arn
+
+    launch_type = "FARGATE"
+
+    desired_count = 1
+
+    force_new_deployment = true
+
+    deployment_minimum_healthy_percent = 0
+    deployment_maximum_percent = 100
+
+    network_configuration {
+        subnets = [aws_subnet.public_subnet.id]
+        security_groups = [aws_security_group.frontend_sg.id]
+        assign_public_ip = true
+    }
+}
+
+resource "aws_ecs_service" "backend_api_service" {
+    name = "backend-api-service"
+    cluster = aws_ecs_cluster.main_cluster.id
+    task_definition = aws_ecs_task_definition.backend_api_task.arn
+
+    launch_type = "FARGATE"
+
+    desired_count = 1
+
+    force_new_deployment = true
+
+    deployment_minimum_healthy_percent = 0
+    deployment_maximum_percent = 100
+
+    network_configuration {
+        subnets = [aws_subnet.private_subnet.id]
+        security_groups = [aws_security_group.backend_api_sg.id]
+        assign_public_ip = true
+    }
+}
+
+resource "aws_ecs_service" "backend_ventas_service" {
+    name = "backend-ventas-service"
+    cluster = aws_ecs_cluster.main_cluster.id
+    task_definition = aws_ecs_task_definition.backend_ventas_task.arn
+
+    launch_type = "FARGATE"
+
+    desired_count = 1
+
+    force_new_deployment = false
+
+    deployment_minimum_healthy_percent = 0
+    deployment_maximum_percent = 100
+
+    network_configuration {
+        subnets = [aws_subnet.private_subnet.id]
+        security_groups = [aws_security_group.backend_ventas_sg.id]
+        assign_public_ip = false
+    }
 }

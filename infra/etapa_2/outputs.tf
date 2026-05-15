@@ -1,3 +1,7 @@
-output "mysql_ip" {
-  value = aws_instance.db.public_ip
+output "frontend_subnet_id" {
+  value = aws_subnet.public_subnet.id
+}
+
+output "private_subnet_id" {
+  value = aws_subnet.private_subnet.id
 }
