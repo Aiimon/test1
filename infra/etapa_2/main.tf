@@ -16,7 +16,7 @@ data "aws_ecr_repository" "backend_ventas_repo" {
   name = "devops-ev2-itech-backend_ventas"
 }
 
-data "aws_ecr_repository" "backend_api_repo" {
+data "aws_ecr_repository" "backend_despacho_repo" {
   name = "devops-ev2-itech-backend_api"
 }
 
@@ -49,11 +49,23 @@ resource "aws_subnet" "public_subnet" {
 
     cidr_block = "10.0.1.0/24"
 
-    availability_zone = var.aws_region
+    availability_zone = "${var.aws_region}a"
     map_public_ip_on_launch = true
 
     tags = {
       Name = "public-subnet"
+    }
+}
+resource "aws_subnet" "public_subnet_2" {
+    vpc_id = aws_vpc.main_vpc.id
+
+    cidr_block = "10.0.3.0/24"
+
+    availability_zone = "${var.aws_region}b"
+    map_public_ip_on_launch = true
+
+    tags = {
+      Name = "public-subnet-2"
     }
 }
 # Subred privada
@@ -62,7 +74,7 @@ resource "aws_subnet" "private_subnet" {
 
     cidr_block = "10.0.2.0/24"
 
-    availability_zone = var.aws_region
+    availability_zone = "${var.aws_region}b"
 
     tags = {
         Name = "private-subnet"
@@ -97,6 +109,10 @@ resource "aws_route_table" "public_rt" {
 }
 resource "aws_route_table_association" "public_asso" {
     subnet_id = aws_subnet.public_subnet.id
+    route_table_id = aws_route_table.public_rt.id
+}
+resource "aws_route_table_association" "public_asso_2" {
+    subnet_id = aws_subnet.public_subnet_2.id
     route_table_id = aws_route_table.public_rt.id
 }
 
@@ -137,8 +153,8 @@ resource "aws_security_group" "frontend_sg" {
     }
 }
 
-resource "aws_security_group" "backend_api_sg" {
-    name = "backend-api-sg"
+resource "aws_security_group" "backend_despacho_sg" {
+    name = "backend-despacho-sg"
     vpc_id = aws_vpc.main_vpc.id
 
     ingress {
@@ -146,7 +162,7 @@ resource "aws_security_group" "backend_api_sg" {
         to_port   = 8080
         protocol  = "tcp"
 
-        security_groups = [ aws_security_group.frontend_sg.id ]
+        security_groups = [ aws_security_group.internal_alb_sg.id ]
     }
     egress {
         from_port = 0
@@ -165,7 +181,7 @@ resource "aws_security_group" "backend_ventas_sg" {
         to_port   = 8081
         protocol  = "tcp"
 
-        security_groups = [ aws_security_group.backend_api_sg.id ]
+        security_groups = [ aws_security_group.backend_ventas_alb_sg.id ]
     }
     egress {
         from_port = 0
@@ -194,6 +210,117 @@ resource "aws_security_group" "database_sg" {
         cidr_blocks = ["0.0.0.0/0"]
     }
 }
+/*----------ALB load balancer no se que----------*/
+resource "aws_security_group" "internal_alb_sg" {
+    name   = "internal-alb-sg"
+    vpc_id = aws_vpc.main_vpc.id
+
+    ingress {
+        from_port       = 8080
+        to_port         = 8080
+        protocol        = "tcp"
+        security_groups = [aws_security_group.frontend_sg.id]
+    }
+
+    egress {
+        from_port   = 0
+        to_port     = 0
+        protocol    = "-1"
+        cidr_blocks = ["0.0.0.0/0"]
+    }
+}
+resource "aws_lb" "backend_internal_alb" {
+    name               = "backend-internal-alb"
+    internal           = false
+    load_balancer_type = "application"
+
+    security_groups = [aws_security_group.internal_alb_sg.id]
+
+    subnets = [
+        aws_subnet.public_subnet.id,
+        aws_subnet.public_subnet_2.id
+    ]
+}
+resource "aws_lb_target_group" "backend_despacho_tg" {
+    name        = "backend-despacho-tg"
+    port        = 8080
+    protocol    = "HTTP"
+    target_type = "ip"
+
+    vpc_id = aws_vpc.main_vpc.id
+
+    health_check {
+        path = "/"
+        port = "8080"
+    }
+}
+resource "aws_lb_listener" "backend_listener" {
+    load_balancer_arn = aws_lb.backend_internal_alb.arn
+
+    port     = 8080
+    protocol = "HTTP"
+
+    default_action {
+        type             = "forward"
+        target_group_arn = aws_lb_target_group.backend_despacho_tg.arn
+    }
+}
+
+resource "aws_security_group" "backend_ventas_alb_sg" {
+    name   = "backend-ventas-alb-sg"
+    vpc_id = aws_vpc.main_vpc.id
+
+    ingress {
+        from_port       = 8081
+        to_port         = 8081
+        protocol        = "tcp"
+        security_groups = [aws_security_group.backend_despacho_sg.id]
+    }
+
+    egress {
+        from_port   = 0
+        to_port     = 0
+        protocol    = "-1"
+        cidr_blocks = ["0.0.0.0/0"]
+    }
+}
+resource "aws_lb" "backend_ventas_alb" {
+    name               = "backend-ventas-alb"
+    internal           = true
+    load_balancer_type = "application"
+
+    security_groups = [aws_security_group.backend_ventas_alb_sg.id]
+
+    subnets = [
+        aws_subnet.public_subnet.id,
+        aws_subnet.public_subnet_2.id
+    ]
+}
+resource "aws_lb_target_group" "backend_ventas_tg" {
+    name        = "backend-ventas-tg"
+    port        = 8081
+    protocol    = "HTTP"
+    target_type = "ip"
+
+    vpc_id = aws_vpc.main_vpc.id
+
+    health_check {
+        path = "/"
+        port = "8081"
+    }
+}
+resource "aws_lb_listener" "backend_ventas_listener" {
+    load_balancer_arn = aws_lb.backend_ventas_alb.arn
+
+    port     = 8081
+    protocol = "HTTP"
+
+    default_action {
+        type             = "forward"
+        target_group_arn = aws_lb_target_group.backend_ventas_tg.arn
+    }
+}
+
 /*----------Cloud watch logs----------*/
 resource "aws_cloudwatch_log_group" "ecs_logs" {
     name = "/ecs/innovatech"
@@ -213,7 +340,7 @@ data "aws_ami" "amazon_linux" {
     owners      = ["amazon"]
 
     filter {
-        name   = "filtro_ec2_bdd"
+        name   = "name"
         values = ["al2023-ami-*-x86_64"]
     }
 }
@@ -221,7 +348,7 @@ data "aws_ami" "amazon_linux" {
 resource "aws_instance" "innovatech_db" {
     ami             = data.aws_ami.amazon_linux.id
     instance_type   = "t3.micro"
-    subnet_id       = aws_subnet.private.id
+    subnet_id       = aws_subnet.private_subnet.id
 
     vpc_security_group_ids = [aws_security_group.database_sg.id]
 
@@ -304,8 +431,8 @@ resource "aws_ecs_task_definition" "frontend_task" {
     ])
 }
 
-resource "aws_ecs_task_definition" "backend_api_task" {
-    family                   = "backend-api-task"
+resource "aws_ecs_task_definition" "backend_despacho_task" {
+    family                   = "backend-despacho-task"
     network_mode             = "awsvpc"
     requires_compatibilities = ["FARGATE"]
 
@@ -316,11 +443,21 @@ resource "aws_ecs_task_definition" "backend_api_task" {
 
     container_definitions = jsonencode([
         {
-            name = "backend-api"
-            image = "${data.aws_ecr_repository.backend_api_repo.repository_url}:latest"
+            name = "backend-despacho"
+            image = "${data.aws_ecr_repository.backend_despacho_repo.repository_url}:latest"
             essential = true
             
             portMappings = [{ containerPort = 8080 }]
+
+            logConfiguration = {
+                logDriver = "awslogs"
+
+                options = {
+                    awslogs-group         = aws_cloudwatch_log_group.ecs_logs.name
+                    awslogs-region        = var.aws_region
+                    awslogs-stream-prefix = "backend-despacho"
+                }
+            }
         }
     ])
 }
@@ -342,6 +479,16 @@ resource "aws_ecs_task_definition" "backend_ventas_task" {
             essential = true
             
             portMappings = [{ containerPort = 8081 }]
+
+            logConfiguration = {
+                logDriver = "awslogs"
+
+                options = {
+                    awslogs-group         = aws_cloudwatch_log_group.ecs_logs.name
+                    awslogs-region        = var.aws_region
+                    awslogs-stream-prefix = "backend-ventas"
+                }
+            }
         }
     ])
 }
@@ -368,10 +515,10 @@ resource "aws_ecs_service" "frontend_service" {
     }
 }
 
-resource "aws_ecs_service" "backend_api_service" {
-    name = "backend-api-service"
+resource "aws_ecs_service" "backend_despacho_service" {
+    name = "backend-despacho-service"
     cluster = aws_ecs_cluster.main_cluster.id
-    task_definition = aws_ecs_task_definition.backend_api_task.arn
+    task_definition = aws_ecs_task_definition.backend_despacho_task.arn
 
     launch_type = "FARGATE"
 
@@ -381,11 +528,19 @@ resource "aws_ecs_service" "backend_api_service" {
 
     deployment_minimum_healthy_percent = 0
     deployment_maximum_percent = 100
+    
+    depends_on = [aws_lb_listener.backend_listener]
+
+    load_balancer {
+        target_group_arn = aws_lb_target_group.backend_despacho_tg.arn
+        container_name   = "backend-despacho"
+        container_port   = 8080
+    }
 
     network_configuration {
         subnets = [aws_subnet.private_subnet.id]
-        security_groups = [aws_security_group.backend_api_sg.id]
-        assign_public_ip = true
+        security_groups = [aws_security_group.backend_despacho_sg.id]
+        assign_public_ip = false
     }
 }
 
@@ -402,6 +557,14 @@ resource "aws_ecs_service" "backend_ventas_service" {
 
     deployment_minimum_healthy_percent = 0
     deployment_maximum_percent = 100
+
+    depends_on = [aws_lb_listener.backend_ventas_listener]
+
+    load_balancer {
+        target_group_arn = aws_lb_target_group.backend_ventas_tg.arn
+        container_name   = "backend-ventas"
+        container_port   = 8081
+    }
 
     network_configuration {
         subnets = [aws_subnet.private_subnet.id]

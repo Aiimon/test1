@@ -8,5 +8,9 @@ variable "project_name" {
 
 variable "db_user" {}
 variable "db_password" {}
-variable "db_name" {}
-variable "key_pair_name" {}
+variable "db_name" {
+  
+}
+variable "key_pair_name" {
+  default = "innovatechSecureKey"
+}
