@@ -1,49 +1,50 @@
 services:
-  mysql:
-    image: mysql:8
-    container_name: innovatech-mysql
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${MYSQL_DATABASE}
-    ports:
-      - "3306:3306"
-    volumes:
-      - mysql_data:/var/lib/mysql
-    networks:
-      - innovatech-net
-    healthcheck:
-      test: ["CMD","mysqladmin","ping","-h","localhost"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
 
-  backend:
-    build: ./backend
-    image: innovatech-backend:1.0
-    ports:
+  back_ventas:
+    build: ./back-Ventas_Springboot/Springboot-API-REST
+    container_name: back-ventas
+
+    portrs:
       - "8080:8080"
+
     environment:
-      SPRING_DATASOURCE_URL: jdbc:mysql://10.0.2.77:3306/${MYSQL_DATABASE}
-      SPRING_DATASOURCE_USERNAME: innovatech_user_db
-      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
-    depends_on:
-      mysql:
-        condition: service_healthy
+      DB_HOST: ${DB_HOST}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+
     networks:
-      - innovatech-net
+      - innovatech-network
+    
+  back_despachos:
+    build: ./back-Despachos_Springboot/Springboot-API-REST
+    container_name: back-despachos
+
+    portrs:
+      - "8081:8081"
+
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+
+    networks:
+      - innovatech-network
 
   frontend:
-    build: ./frontend
-    image: innovatech-frontend:1.0
+    build: ./front_despacho
+    container_name: frontend
+
     ports:
       - "3000:80"
-    depends_on:
-      - backend
-    networks:
-      - innovatech-net
 
-volumes:
-  mysql_data:
+    depends_on:
+      - back_ventas
+      - back_despachos
+
+    networks:
+     - innovatech-network
 
 networks:
-  innovatech-net:
+  innovatech-network:
