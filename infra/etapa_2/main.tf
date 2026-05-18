@@ -80,6 +80,17 @@ resource "aws_subnet" "private_subnet" {
         Name = "private-subnet"
     }
 }
+resource "aws_subnet" "private_subnet_2" {
+    vpc_id = aws_vpc.main_vpc.id
+
+    cidr_block = "10.0.4.0/24"
+
+    availability_zone = "${var.aws_region}a"
+
+    tags = {
+        Name = "private-subnet-2"
+    }
+}
 
 resource "aws_eip" "nat_eip" {
     domain = "vpc"
@@ -129,6 +140,10 @@ resource "aws_route_table" "private_rt" {
 }
 resource "aws_route_table_association" "private_asso" {
     subnet_id = aws_subnet.private_subnet.id
+    route_table_id = aws_route_table.private_rt.id
+}
+resource "aws_route_table_association" "private_asso_2" {
+    subnet_id      = aws_subnet.private_subnet_2.id
     route_table_id = aws_route_table.private_rt.id
 }
 
@@ -273,8 +288,13 @@ resource "aws_lb_target_group" "backend_despacho_tg" {
     vpc_id = aws_vpc.main_vpc.id
 
     health_check {
-        path = "/"
-        port = "8080"
+        path = "/health"
+        port                = "traffic-port"
+        healthy_threshold   = 2
+        unhealthy_threshold = 5
+        timeout             = 5
+        interval            = 30
+        matcher             = "200"
     }
 }
 resource "aws_lb_listener" "backend_listener" {
@@ -328,8 +348,13 @@ resource "aws_lb_target_group" "backend_ventas_tg" {
     vpc_id = aws_vpc.main_vpc.id
 
     health_check {
-        path = "/"
-        port = "8080"
+        path = "/health"
+        port                = "traffic-port"
+        healthy_threshold   = 2
+        unhealthy_threshold = 5
+        timeout             = 5
+        interval            = 30
+        matcher             = "200"
     }
 }
 resource "aws_lb_listener" "backend_ventas_listener" {
@@ -645,6 +670,7 @@ resource "aws_ecs_service" "backend_despacho_service" {
     desired_count = 1
 
     force_new_deployment = true
+    health_check_grace_period_seconds = 120
 
     deployment_minimum_healthy_percent = 0
     deployment_maximum_percent = 100
@@ -658,7 +684,10 @@ resource "aws_ecs_service" "backend_despacho_service" {
     }
 
     network_configuration {
-        subnets = [aws_subnet.private_subnet.id]
+        subnets = [
+            aws_subnet.private_subnet.id,
+            aws_subnet.private_subnet_2.id
+        ]
         security_groups = [aws_security_group.backend_despacho_sg.id]
         assign_public_ip = false
     }
@@ -674,6 +703,7 @@ resource "aws_ecs_service" "backend_ventas_service" {
     desired_count = 1
 
     force_new_deployment = false
+    health_check_grace_period_seconds = 120
 
     deployment_minimum_healthy_percent = 0
     deployment_maximum_percent = 100
@@ -687,7 +717,10 @@ resource "aws_ecs_service" "backend_ventas_service" {
     }
 
     network_configuration {
-        subnets = [aws_subnet.private_subnet.id]
+        subnets = [
+            aws_subnet.private_subnet.id,
+            aws_subnet.private_subnet_2.id
+        ]
         security_groups = [aws_security_group.backend_ventas_sg.id]
         assign_public_ip = false
     }
