@@ -1,0 +1,51 @@
+services:
+
+  back_ventas:
+    build: ./back-Ventas_Springboot/Springboot-API-REST
+    container_name: back-ventas
+
+    ports:
+      - "8080:8080"
+
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+
+    networks:
+      - innovatech-network
+    
+  back_despachos:
+    build: ./back-Despachos_Springboot/Springboot-API-REST-DESPACHO
+    container_name: back-despachos
+
+    ports:
+      - "8081:8081"
+
+    environment:
+      DB_HOST: ${DB_HOST}
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+
+    networks:
+      - innovatech-network
+
+  frontend:
+    build: ./front_despacho
+    container_name: frontend
+
+    ports:
+      - "3000:80"
+
+    depends_on:
+      - back_ventas
+      - back_despachos
+
+    networks:
+     - innovatech-network
+
+networks:
+  innovatech-network:
+
