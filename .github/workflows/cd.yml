@@ -51,7 +51,7 @@ jobs:
       - name: Push Backend despacho
         run: |
           docker push \
-          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev
+          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_api:latest
 
 #----------------------------------------------------
 
