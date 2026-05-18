@@ -4,7 +4,7 @@ services:
     build: ./back-Ventas_Springboot/Springboot-API-REST
     container_name: back-ventas
 
-    portrs:
+    ports:
       - "8080:8080"
 
     environment:
@@ -17,10 +17,10 @@ services:
       - innovatech-network
     
   back_despachos:
-    build: ./back-Despachos_Springboot/Springboot-API-REST
+    build: ./back-Despachos_Springboot/Springboot-API-REST-DESPACHO
     container_name: back-despachos
 
-    portrs:
+    ports:
       - "8081:8081"
 
     environment:
@@ -48,3 +48,4 @@ services:
 
 networks:
   innovatech-network:
+
