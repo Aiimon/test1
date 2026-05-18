@@ -12,7 +12,7 @@ env:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    setps:
+    steps:
       - name: Checkout
         uses: actions/checkout@v3
 
