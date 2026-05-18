@@ -1,0 +1,89 @@
+name: Deploy innovatech en la nube
+
+on:
+  push:
+    branches:
+      - main
+
+env:
+  AWS_REGION: us-east-1
+  ECS_CLUSTER: innovatech-cluster
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    setps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Configurar credenciales de AWS
+        uses: aws-actions/configure-aws-credentials@v2
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login en ECR de AWS
+        uses: aws-actions/amazon-ecr-login@v2
+
+#----------------------------------------------------
+
+      - name: Build Backend de ventas
+        run: |
+          docker build --platform linux/amd64 \
+          -t ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_ventas:latest \
+          ./back-Ventas_Springboot/Springboot-API-REST
+      
+      - name: Push Backend ventas
+        run: |
+          docker push \
+          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_ventas:latest
+
+#----------------------------------------------------
+
+      - name: Build Backend despacho
+        run: |
+          docker build --platform linux/amd64 \
+          -t ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_api:latest \
+          ./back-Despachos_Springboot/Springboot-API-REST
+
+      - name: Push Backend despacho
+        run: |
+          docker push \
+          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev
+
+#----------------------------------------------------
+
+      - name: Build frontend
+        run: |
+          docker build --platform linux/amd64 \
+          -t ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-frontend:latest \
+          ./front_despacho
+
+      - name: Push frontend
+        run: |
+          docker push \
+          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-frontend:latest
+
+#----------------------------------------------------
+      - name: Redesplegar frontend
+        run: |
+          aws ecs update-service \
+          --cluster ${{ env.ECS_CLUSTER }} \
+          --service frontend-service \
+          --force-new-deployment
+
+      - name: Redesplegar backend despacho
+        run: |
+          aws ecs update-service \
+          --cluster ${{ env.ECS_CLUSTER }} \
+          --service backend-despacho-service \
+          --force-new-deployment
+
+      - name: Redesplegar backend ventas
+        run: |
+          aws ecs update-service \
+          --cluster ${{ env.ECS_CLUSTER }} \
+          --service backend-ventas-service \
+          --force-new-deployment
