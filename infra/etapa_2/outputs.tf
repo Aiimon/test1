@@ -15,3 +15,6 @@ output "backend_despacho_alb_dns" {
 output "mysql_private_ip" {
     value = aws_instance.innovatech_db.private_ip
 }
+output "frontend_url" {
+    value = aws_lb.frontend_alb.dns_name
+}
