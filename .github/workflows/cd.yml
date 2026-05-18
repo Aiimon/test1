@@ -33,7 +33,7 @@ jobs:
         run: |
           docker build --platform linux/amd64 \
           -t ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_ventas:latest \
-          ./back-Ventas_Springboot/Springboot-API-REST
+          ./back-Ventas_SpringBoot/Springboot-API-REST
       
       - name: Push Backend ventas
         run: |
@@ -46,7 +46,7 @@ jobs:
         run: |
           docker build --platform linux/amd64 \
           -t ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_api:latest \
-          ./back-Despachos_Springboot/Springboot-API-REST
+          ./back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO
 
       - name: Push Backend despacho
         run: |
