@@ -197,8 +197,8 @@ resource "aws_security_group" "backend_ventas_sg" {
     vpc_id = aws_vpc.main_vpc.id
 
     ingress {
-        from_port = 8081
-        to_port   = 8081
+        from_port = 8080
+        to_port   = 8080
         protocol  = "tcp"
 
         security_groups = [ aws_security_group.backend_ventas_alb_sg.id ]
@@ -220,7 +220,10 @@ resource "aws_security_group" "database_sg" {
         to_port   = 3306
         protocol  = "tcp"
 
-        security_groups = [ aws_security_group.backend_ventas_sg.id ]
+        security_groups = [ 
+            aws_security_group.backend_ventas_sg.id,
+            aws_security_group.backend_despacho_sg.id
+        ]
     }
     egress {
         from_port = 0
@@ -251,7 +254,7 @@ resource "aws_security_group" "internal_alb_sg" {
 }
 resource "aws_lb" "backend_internal_alb" {
     name               = "backend-internal-alb"
-    internal           = false
+    internal           = true
     load_balancer_type = "application"
 
     security_groups = [aws_security_group.internal_alb_sg.id]
@@ -291,10 +294,10 @@ resource "aws_security_group" "backend_ventas_alb_sg" {
     vpc_id = aws_vpc.main_vpc.id
 
     ingress {
-        from_port       = 8081
-        to_port         = 8081
+        from_port       = 8080
+        to_port         = 8080
         protocol        = "tcp"
-        security_groups = [aws_security_group.backend_despacho_sg.id]
+        security_groups = [aws_security_group.frontend_sg.id]
     }
 
     egress {
@@ -318,7 +321,7 @@ resource "aws_lb" "backend_ventas_alb" {
 }
 resource "aws_lb_target_group" "backend_ventas_tg" {
     name        = "backend-ventas-tg"
-    port        = 8081
+    port        = 8080
     protocol    = "HTTP"
     target_type = "ip"
 
@@ -326,13 +329,13 @@ resource "aws_lb_target_group" "backend_ventas_tg" {
 
     health_check {
         path = "/"
-        port = "8081"
+        port = "8080"
     }
 }
 resource "aws_lb_listener" "backend_ventas_listener" {
     load_balancer_arn = aws_lb.backend_ventas_alb.arn
 
-    port     = 8081
+    port     = 8080
     protocol = "HTTP"
 
     default_action {
@@ -485,6 +488,16 @@ resource "aws_ecs_task_definition" "frontend_task" {
 
             portMappings = [{ containerPort = 80 }]
 
+            environment = [
+                {
+                    name  = "BACKEND_DESPACHO_URL"
+                    value = "http://${aws_lb.backend_internal_alb.dns_name}:8080"
+                },{
+                    name  = "BACKEND_VENTAS_URL"
+                    value = "http://${aws_lb.backend_ventas_alb.dns_name}:8080"
+                }
+            ]
+
             logConfiguration = {
                 logDriver = "awslogs"
 
@@ -516,6 +529,22 @@ resource "aws_ecs_task_definition" "backend_despacho_task" {
             
             portMappings = [{ containerPort = 8080 }]
 
+            environment = [
+                {
+                    name  = "DB_HOST"
+                    value = aws_instance.innovatech_db.private_ip
+                },{
+                    name  = "DB_NAME"
+                    value = var.db_name
+                },{
+                    name  = "DB_USER"
+                    value = var.db_user
+                },{
+                    name  = "DB_PASSWORD"
+                    value = var.db_password
+                }
+            ]
+
             logConfiguration = {
                 logDriver = "awslogs"
 
@@ -545,7 +574,23 @@ resource "aws_ecs_task_definition" "backend_ventas_task" {
             image = "${data.aws_ecr_repository.backend_ventas_repo.repository_url}:latest"
             essential = true
             
-            portMappings = [{ containerPort = 8081 }]
+            portMappings = [{ containerPort = 8080 }]
+
+            environment = [
+                {
+                    name  = "DB_HOST"
+                    value = aws_instance.innovatech_db.private_ip
+                },{
+                    name  = "DB_NAME"
+                    value = var.db_name
+                },{
+                    name  = "DB_USER"
+                    value = var.db_user
+                },{
+                    name  = "DB_PASSWORD"
+                    value = var.db_password
+                }
+            ]
 
             logConfiguration = {
                 logDriver = "awslogs"
@@ -638,7 +683,7 @@ resource "aws_ecs_service" "backend_ventas_service" {
     load_balancer {
         target_group_arn = aws_lb_target_group.backend_ventas_tg.arn
         container_name   = "backend-ventas"
-        container_port   = 8081
+        container_port   = 8080
     }
 
     network_configuration {
