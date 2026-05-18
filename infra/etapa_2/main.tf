@@ -273,8 +273,13 @@ resource "aws_lb_target_group" "backend_despacho_tg" {
     vpc_id = aws_vpc.main_vpc.id
 
     health_check {
-        path = "/"
-        port = "8080"
+        path = "/health"
+        port                = "traffic-port"
+        healthy_threshold   = 2
+        unhealthy_threshold = 5
+        timeout             = 5
+        interval            = 30
+        matcher             = "200"
     }
 }
 resource "aws_lb_listener" "backend_listener" {
@@ -328,8 +333,13 @@ resource "aws_lb_target_group" "backend_ventas_tg" {
     vpc_id = aws_vpc.main_vpc.id
 
     health_check {
-        path = "/"
-        port = "8080"
+        path = "/health"
+        port                = "traffic-port"
+        healthy_threshold   = 2
+        unhealthy_threshold = 5
+        timeout             = 5
+        interval            = 30
+        matcher             = "200"
     }
 }
 resource "aws_lb_listener" "backend_ventas_listener" {
@@ -645,6 +655,7 @@ resource "aws_ecs_service" "backend_despacho_service" {
     desired_count = 1
 
     force_new_deployment = true
+    health_check_grace_period_seconds = 120
 
     deployment_minimum_healthy_percent = 0
     deployment_maximum_percent = 100
@@ -674,6 +685,7 @@ resource "aws_ecs_service" "backend_ventas_service" {
     desired_count = 1
 
     force_new_deployment = false
+    health_check_grace_period_seconds = 120
 
     deployment_minimum_healthy_percent = 0
     deployment_maximum_percent = 100

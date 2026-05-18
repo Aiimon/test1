@@ -65,4 +65,8 @@ public class DespachoController {
         despachoService.deleteDespacho(idDespacho);
         return ResponseEntity.noContent().build();
     }
+    @GetMapping("/health")
+    public ResponseEntity<String> health() {
+        return ResponseEntity.ok("OK");
+    }
 }
