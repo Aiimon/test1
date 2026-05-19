@@ -7,7 +7,7 @@ on:
 
 jobs:
   # ----------------------------------------------------
-  # CI para Backend Ventas (Java / Spring Boot )
+  # CI para Backend Ventas (Java / Spring Boot)
   # ----------------------------------------------------
   ci-backend-ventas:
     runs-on: ubuntu-latest
@@ -21,6 +21,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: 'maven'
+          cache-dependency-path: './back-Ventas_SpringBoot/Springboot-API-REST/pom.xml'
 
       - name: Ejecutar Tests y Compilar Backend Ventas
         run: |
@@ -43,6 +44,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: 'maven'
+          cache-dependency-path: './back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO/pom.xml'
 
       - name: Ejecutar Tests y Compilar Backend Despacho
         run: |
@@ -62,12 +64,11 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v3
         with:
-          node-version: '18' 
-          cache: 'npm' 
+          node-version: '18'
 
       - name: Instalar dependencias y Validar Frontend
         run: |
           cd ./front_despacho
-          npm ci
+          npm install
           npm run lint --if-present
           npm test -- --watchAll=false --passWithNoTests
