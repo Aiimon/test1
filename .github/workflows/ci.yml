@@ -7,7 +7,7 @@ on:
 
 jobs:
   # ----------------------------------------------------
-  # CI para Backend Ventas (Java / Spring Boot)
+  # CI para Backend Ventas (Java / Spring Boot )
   # ----------------------------------------------------
   ci-backend-ventas:
     runs-on: ubuntu-latest
