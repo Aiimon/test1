@@ -7,7 +7,7 @@ on:
 
 jobs:
   # ----------------------------------------------------
-  # CI para Backend Ventas (Java / Spring Boot)
+  # CI para Backend Ventas
   # ----------------------------------------------------
   ci-backend-ventas:
     runs-on: ubuntu-latest
@@ -27,10 +27,11 @@ jobs:
         run: |
           cd ./back-Ventas_SpringBoot/Springboot-API-REST
           chmod +x mvnw || true
-          ./mvnw clean test -Dspring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+          # Le pasamos las propiedades de una BD H2 temporal por comandos
+          ./mvnw clean test -Dspring.datasource.url=jdbc:h2:mem:testdb -Dspring.datasource.driver-class-name=org.h2.driver -Dspring.datasource.username=sa -Dspring.datasource.password= -Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect
 
   # ----------------------------------------------------
-  # CI para Backend Despacho (Java / Spring Boot)
+  # CI para Backend Despacho
   # ----------------------------------------------------
   ci-backend-despacho:
     runs-on: ubuntu-latest
@@ -50,7 +51,8 @@ jobs:
         run: |
           cd ./back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO
           chmod +x mvnw || true
-          ./mvnw clean test -Dspring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+          # Lo mismo para despacho
+          ./mvnw clean test -Dspring.datasource.url=jdbc:h2:mem:testdb -Dspring.datasource.driver-class-name=org.h2.driver -Dspring.datasource.username=sa -Dspring.datasource.password= -Dspring.jpa.database-platform=org.hibernate.dialect.H2Dialect
 
   # ----------------------------------------------------
   # CI para Frontend (Node.js)
