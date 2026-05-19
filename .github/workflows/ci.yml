@@ -21,7 +21,6 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: 'maven'
-          # Le indica a Maven dónde buscar el pom.xml para el caché
           cache-dependency-path: './back-Ventas_SpringBoot/Springboot-API-REST/pom.xml'
 
       - name: Ejecutar Tests y Compilar Backend Ventas
@@ -66,14 +65,11 @@ jobs:
       - name: Configurar Node.js
         uses: actions/setup-node@v3
         with:
-          node-version: '18' 
-          cache: 'npm' 
-          # ESTA ERA LA CLAVE: Le dice a Node dónde está el package-lock.json
-          cache-dependency-path: './front_despacho/package-lock.json'
+          node-version: '18'
 
       - name: Instalar dependencias y Validar Frontend
         run: |
           cd ./front_despacho
-          npm ci
+          npm install
           npm run lint --if-present
           npm test -- --watchAll=false --passWithNoTests
