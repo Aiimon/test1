@@ -1,6 +1,6 @@
 # Innovatech - Cloud Infrastructure & CI/CD Pipeline
 
-## 📝 Resumen Ejecutivo: ¿Cómo funciona este proyecto?
+## 📝 Resumen: ¿Cómo funciona este proyecto?
 
 Este proyecto automatiza por completo el ciclo de vida de la aplicación **Innovatech** utilizando una filosofía DevOps moderna. Su funcionamiento se divide en tres capas clave:
 
