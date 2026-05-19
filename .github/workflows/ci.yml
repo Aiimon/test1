@@ -1,0 +1,73 @@
+name: CI Innovatech
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  # ----------------------------------------------------
+  # CI para Backend Ventas (Java / Spring Boot)
+  # ----------------------------------------------------
+  ci-backend-ventas:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v3
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v3
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Ejecutar Tests y Compilar Backend Ventas
+        run: |
+          cd ./back-Ventas_SpringBoot/Springboot-API-REST
+          chmod +x mvnw || true
+          ./mvnw clean test
+
+  # ----------------------------------------------------
+  # CI para Backend Despacho (Java / Spring Boot)
+  # ----------------------------------------------------
+  ci-backend-despacho:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v3
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v3
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'maven'
+
+      - name: Ejecutar Tests y Compilar Backend Despacho
+        run: |
+          cd ./back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO
+          chmod +x mvnw || true
+          ./mvnw clean test
+
+  # ----------------------------------------------------
+  # CI para Frontend (Node.js / React-Vue-Angular)
+  # ----------------------------------------------------
+  ci-frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v3
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18' 
+          cache: 'npm' 
+
+      - name: Instalar dependencias y Validar Frontend
+        run: |
+          cd ./front_despacho
+          npm ci
+          npm run lint --if-present
+          npm test -- --watchAll=false --passWithNoTests
