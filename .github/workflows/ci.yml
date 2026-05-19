@@ -21,6 +21,8 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: 'maven'
+          # Le indica a Maven dónde buscar el pom.xml para el caché
+          cache-dependency-path: './back-Ventas_SpringBoot/Springboot-API-REST/pom.xml'
 
       - name: Ejecutar Tests y Compilar Backend Ventas
         run: |
@@ -43,6 +45,8 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
           cache: 'maven'
+          # Le indica a Maven dónde buscar el pom.xml para el caché
+          cache-dependency-path: './back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO/pom.xml'
 
       - name: Ejecutar Tests y Compilar Backend Despacho
         run: |
@@ -64,6 +68,8 @@ jobs:
         with:
           node-version: '18' 
           cache: 'npm' 
+          # ESTA ERA LA CLAVE: Le dice a Node dónde está el package-lock.json
+          cache-dependency-path: './front_despacho/package-lock.json'
 
       - name: Instalar dependencias y Validar Frontend
         run: |
