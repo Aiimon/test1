@@ -1,98 +1,172 @@
-# Innovatech - Cloud Infrastructure & CI/CD Pipeline
+# 🚀 Innovatech - Cloud Infrastructure & CI/CD Pipeline
 
-## 📝 Resumen: ¿Cómo funciona este proyecto?.
+¡Bienvenido al repositorio central de infraestructura y despliegue de **Innovatech**! Este proyecto automatiza por completo el ciclo de vida de la aplicación utilizando una filosofía DevOps moderna, contenedores eficientes e **Infraestructura como Código (IaC)**.
 
-Este proyecto automatiza por completo el ciclo de vida de la aplicación **Innovatech** utilizando una filosofía DevOps moderna. Su funcionamiento se divide en tres capas clave:
+---
 
-1. **Entorno de Desarrollo (Tu PC):** El equipo programa y prueba localmente usando `docker-compose`. En este entorno, los microservicios se comunican buscando el contenedor de la base de datos por su nombre de servicio (`mysql`).
-2. **La Tubería de Automatización (GitHub Actions):** Al subir los cambios finales a la rama `main`, una máquina virtual en la nube se despierta de forma autónoma. Esta máquina se conecta de forma segura a AWS, compila el Frontend y los dos Backends en imágenes Docker de alta eficiencia, y las sube a los almacenes de **Amazon ECR**.
-3. **El Entorno de Producción (AWS Fargate):** GitHub le avisa a **AWS ECS** que hay código nuevo. Amazon apaga los contenedores viejos y enciende una nueva Tarea (Task) de Fargate en caliente. Dentro de AWS, para garantizar la máxima velocidad y seguridad, los backends se conectan a MySQL de manera local usando la dirección de bucle interno `127.0.0.1`, manteniendo la aplicación corriendo de forma Serverless y estable en internet.
+## 🛠️ ¿Cómo funciona este proyecto?
+
+El funcionamiento del ecosistema Innovatech se divide en tres entornos clave y complementarios:
+
+### 1. Entorno de Desarrollo (Local)
+El equipo programa y prueba localmente usando **Docker Compose**. En este entorno, los microservicios se comunican de forma sencilla buscando el contenedor de la base de datos directamente por su nombre de servicio (`mysql`).
+
+### 2. La Tubería de Automatización (GitHub Actions)
+Al subir los cambios finales a la rama `main`, una máquina virtual en la nube se despierta de forma autónoma:
+* Se conecta de forma segura a **AWS**.
+* Compila el Frontend y los dos Backends en imágenes Docker de alta eficiencia.
+* Sube las imágenes listas a los almacenes de **Amazon ECR**.
+
+### 3. Entorno de Producción (AWS Cloud)
+Se crean todos los recursos de AWS a través de archivos de **Terraform**, aplicando configuraciones pertinentes para permitir una conexión segura por capas:
+$$\text{Frontend} \longrightarrow \text{Backends} \longrightarrow \text{Database}$$
+
+* **Frontend y Backends:** Corren de forma Serverless en **AWS ECS Fargate** detrás de balanceadores de carga (**ALB**).
+* **Base de Datos:** El motor MySQL se aloja de forma aislada en una instancia **EC2** dedicada.
 
 ---
 
 ## 🧭 Estructura del Proyecto
 ```
-innovatech-project/
+002_IHDevOps/
 ├── .github/
-│   └── workflows/
-│       ├── ci.yml             # Pipeline de Integración Continua (Validación)
-│       └── cd.yml             # Pipeline de Despliegue Continuo (Producción AWS)
-├── back-ventas/               # Microservicio de Ventas (Java / Spring Boot)
-│   ├── Springboot-API-REST/
-│   └── Dockerfile
-├── back-despachos/            # Microservicio de Despachos (Java / Spring Boot)
-│   ├── Springboot-API-REST-DESPACHO/
-│   └── Dockerfile
-├── front_despacho/            # Interfaz de Usuario (Node.js / React)
-│   └── Dockerfile
-├── infra/                     # Infraestructura como Código (IaC con Terraform)
-│   ├── main.tf                # Definición de recursos (VPC, ECS, ECR, Fargate)
-│   ├── variables.tf           # Variables de configuración del entorno
-│   ├── outputs.tf             # Datos de salida (IPs, DNS, ARNs del clúster)
-│   └── terraform.tfvars       # Valores de las variables de ambiente
-├── docker-compose.yml         # Orquestación para Entorno de Desarrollo Local
+│   └── workflows/
+│       ├── ci.yml             # Pipeline de Integración Continuo (Validación)
+│       └── cd.yml             # Pipeline de Despliegue Continuo (Producción AWS)
+├── back-ventas/               # Microservicio de Ventas (Java / Spring Boot)
+│   ├── Springboot-API-REST/
+│   └── Dockerfile
+├── back-despachos/            # Microservicio de Despachos (Java / Spring Boot)
+│   ├── Springboot-API-REST-DESPACHO/
+│   └── Dockerfile
+├── front_despacho/            # Interfaz de Usuario (Node.js / React)
+│   └── Dockerfile
+├── infra/                     # Infraestructura como Código (IaC con Terraform)
+│   ├── main.tf                # Definición de recursos (VPC, ECS, ECR, Fargate, EC2)
+│   ├── variables.tf           # Variables de configuración del entorno
+│   ├── outputs.tf             # Datos de salida (IPs, DNS, ARNs del clúster)
+│   └── terraform.tfvars       # Valores de las variables de ambiente
+├── docker-compose.yml         # Orquestación para Entorno de Desarrollo Local
 └── README.md
 ```
 
-## 🚀 Requisitos de Ejecución
+## 🏗️ Arquitectura de Contenedores y Componentes
 
-* **Entorno Local:** Docker Desktop & Docker Compose para ejecución local en el computador.
-* **Pipeline:** Cuenta de GitHub con secretos de repositorio configurados (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`).
-* **Nube:** Cuenta de AWS Academy con servicios ECS Fargate y Elastic Container Registry (ECR) habilitados.
+La aplicación en producción se compone de 4 componentes principales distribuidos estratégicamente dentro de una **VPC**:
 
----
+| Servicio | Tecnología | Entorno Cloud | Rol en la Arquitectura |
+| :--- | :--- | :--- | :--- |
+| **`frontend`** | Node.js / React | AWS Fargate (ECS) | Interfaz gráfica expuesta a internet a través del balanceador ALB. |
+| **`back-ventas`** | Java 21 / Spring Boot | AWS Fargate (ECS) | API REST para la gestión de transacciones comerciales. |
+| **`back-despachos`** | Java 21 / Spring Boot | AWS Fargate (ECS) | API REST para la logística y control de envíos. |
+| **`mysql`** | MySQL 8.0 | AWS EC2 (Instancia) | Base de datos relacional aprovisionada de forma automática (User Data). |
 
-## ⚙️ Flujo de Trabajo (GitFlow & DevOps)
-
-El proyecto mitiga errores en producción dividiendo el ciclo de vida del software en dos etapas automatizadas:
-
-### 1. Integración Continua (CI) - Rama `develop`
-Cada vez que el equipo de ingeniería sube cambios a la rama `develop`, se dispara el archivo `ci.yml` en GitHub Actions, el cual ejecuta de forma aislada:
-* Validación estática de la interfaz del Frontend.
-* Compilación y testeo del backend de Ventas.
-* Compilación y testeo del backend de Despachos.
-
-### 2. Despliegue Continuo (CD) - Rama `main`
-Al realizar un merge exitoso hacia `main`, el pipeline `cd.yml` toma el control de forma autónoma para actualizar la nube:
-* Autentica de forma segura la máquina virtual de GitHub en AWS.
-* Inicia sesión en **Amazon ECR**.
-* Construye las imágenes Docker con arquitectura de producción (`linux/amd64`) inyectando parámetros de red locales (`127.0.0.1`) mediante `--build-arg`.
-* Sube las imágenes con el tag `:latest` a sus respectivos repositorios ECR.
-* Ejecuta un `--force-new-deployment` en **AWS ECS Fargate**, refrescando los contenedores en caliente sin caída de servicio.
+### 🌐 Lógica de Red en AWS Fargate
+A diferencia del entorno local, el entorno productivo delega la red a AWS Fargate bajo el modo **`awsvpc`**:
+* **Asignación Dinámica:** Fargate aprovisiona interfaces de red virtuales (**ENI**) e IPs privadas dedicadas para cada contenedor de forma nativa. El **ALB** rastrea estas IPs automáticamente.
+* **Monitoreo de Estado (Health Checks):** Los balanceadores validan continuamente que los contenedores estén sanos (`healthy`) y respondiendo correctamente.
+* **Observabilidad:** Toda la actividad y salidas del sistema se centralizan a través de **AWS CloudWatch Logs** en tiempo real.
 
 ---
 
-## 📦 Arquitectura de Contenedores
+## 🔒 Conexión por Capas y Seguridad Cloud
 
-La aplicación se compone de 4 contenedores estrechamente acoplados bajo una red unificada:
+Toda la infraestructura está automatizada mediante **Terraform**, lo que permite levantar un entorno idéntico, seguro y escalable en minutos. A través del código se aprovisiona:
 
-| Servicio | Tecnología | Puerto Interno | Puerto Externo | Rol en la Arquitectura |
-| :--- | :--- | :--- | :--- | :--- |
-| **frontend** | Node.js / React | `80` | `80` | Interfaz gráfica expuesta a internet para los usuarios. |
-| **back-ventas** | Java 21 / Spring Boot | `8080` | `8080` | API REST para la gestión y procesamiento de transacciones. |
-| **back-despachos**| Java 21 / Spring Boot | `8081` | `8081` | API REST para la logística y control de envíos. |
-| **mysql** | MySQL 8.0 | `3306` | `3306` | Base de datos relacional persistente (Volumen indexado). |
+* **Red Base (VPC):** Configuración de una VPC con **2 subredes públicas** (para los ALB) y **2 subredes privadas** (para proteger las apps y datos).
+* **Enrutamiento:** Tablas de ruteo necesarias para la comunicación interna y externa de los balanceadores.
+* **Application Load Balancers (ALB):** Distribuyen el tráfico hacia los servicios correspondientes garantizando alta disponibilidad.
+* **Grupos de Seguridad (Security Groups):** Actúan como firewalls específicos bajo el *principio de menor privilegio* (ej. la base de datos EC2 **solo** acepta conexiones provenientes estrictamente de los contenedores backend).
 
 ---
 
-## 🧭 Lógica de Red en AWS Fargate (Solución de Producción)
+## ⚙️ Requisitos de Ejecución e Instalación Paso a Paso
 
-A diferencia del entorno local donde Docker Compose resuelve los componentes por su nombre de servicio (`http://mysql:3306`), en **AWS ECS Fargate** todos los contenedores de la misma tarea comparten la misma interfaz de red virtual (*loopback*). 
+Para gestionar, previsualizar o aplicar la infraestructura desde tu computadora, debes contar con las siguientes herramientas instaladas localmente:
 
-Para garantizar una arquitectura sólida y portable, los backends se configuraron mediante un `ENTRYPOINT` parametrizado que inyecta dinámicamente las variables de entorno. Al desplegar en la nube, las APIs localizan la base de datos en **`127.0.0.1:3306`**, resolviendo de raíz fallas de comunicación y manteniendo el aislamiento de red corporativo.
+### 1. Instalar herramientas base
+* **Docker Desktop & Docker Compose** (Para desarrollo local).
+* **Terraform CLI** (Para leer archivos `.tf` y planificar cambios).
+* **AWS CLI** (Interfaz de línea de comandos para autenticarse con AWS).
 
----
+#### 💻 Comandos de instalación rápida:
+* **Windows :**
+  ```bash
+  install terraform
+  install awscli
+  
+### 2. Configuración de Credenciales de AWS
+Antes de ejecutar Terraform, debes autenticar tu terminal ejecutando:
+```bash
+aws configure
+El sistema te solicitará las credenciales de tu consola de AWS:
 
-## 📌 Buenas Prácticas DevOps Incluidas
+AWS Access Key ID
 
-* **Docker Multi-Stage Builds:** Los Dockerfiles de los backends dividen la etapa de compilación (`maven:3.9-eclipse-temurin`) de la etapa de ejecución (`eclipse-temurin:21-jdk`), reduciendo el tamaño de la imagen final y eliminando herramientas innecesarias en producción.
-* **Principio de Menor Privilegio (Seguridad):** Los contenedores Java no se ejecutan como `root`. Se crea explícitamente el usuario del sistema `duocuser` para mitigar vulnerabilidades de inyección de procesos.
-* **Configuración como Código:** Toda la tubería de despliegue se gestiona directamente en el repositorio de código, eliminando configuraciones manuales volátiles en la interfaz web de AWS.
+AWS Secret Access Key
 
----
+💡 Nota para AWS Academy: Si usas una cuenta de AWS Academy, recuerda configurar adicionalmente el token temporal (AWS_SESSION_TOKEN) en tus variables de entorno locales.
 
-## 🔧 Cómo Extender este Proyecto
+🚀 Flujo de Trabajo (Despliegue y DevOps)
+El ciclo de vida está dividido en fases secuenciales para mitigar errores en producción:
 
-1. **Persistencia Cloud:** Migrar el contenedor de MySQL hacia un servicio administrado como **Amazon RDS** para delegar los respaldos y la alta disponibilidad en AWS.
-2. **Capa de Seguridad SSL/TLS:** Anteponer un **Application Load Balancer (ALB)** al clúster de ECS para gestionar certificados de seguridad HTTPS y balancear la carga entre múltiples zonas de disponibilidad.
-3. **Monitoreo Centralizado:** Integrar AWS CloudWatch con alarmas SNS para notificar al equipo por correo si el consumo de CPU de Fargate supera el 80% o si los backends registran errores de código HTTP.
+Fase Inicial: Despliegue de Infraestructura (Terraform)
+📦 Etapa 1: Creación de Repositorios (ECR)
+Crea los almacenes de Amazon ECR necesarios para guardar las imágenes Docker en la nube.
+
+Bash
+cd infra/etapa1  # Cambia a la carpeta de la etapa 1
+terraform init   # Descarga los plugins de AWS necesarios
+terraform plan   # Previsualiza de forma segura los recursos a crear
+terraform apply  # Crea los almacenes ECR en AWS (escribe "yes" para confirmar)
+🖥️ Etapa 2: Estructura Central, Redes y Cómputo
+Una vez que el pipeline sube las imágenes iniciales a ECR, nos dirigimos a la etapa 2. Mediante bloques data se recupera la info de la etapa 1 y se despliega el resto del sistema:
+
+Bash
+cd ../etapa2     # Cambia a la carpeta de la etapa 2
+terraform init   # Inicializa el entorno de trabajo para esta etapa
+terraform apply  # Construye la VPC, ALBs, ECS Fargate, CloudWatch y la EC2 de MySQL
+🔄 Flujo de la Aplicación y Código (CI/CD)
+🧪 1. Integración Continua (CI) - Rama develop
+Cada vez que se suben cambios a develop, se dispara el archivo ci.yml en GitHub Actions, el cual ejecuta:
+
+Validación estática de la interfaz del Frontend.
+
+Compilación y testeo del backend de Ventas (Java).
+
+Compilación y testeo del backend de Despachos (Java).
+```
+🚀 2. Despliegue Continuo (CD) - Rama main
+Al realizar un merge exitoso hacia main, el pipeline cd.yml toma el control de forma autónoma:
+
+Autentica la máquina virtual de GitHub en AWS utilizando secretos del repositorio (AWS_ACCESS_KEY_ID, etc.).
+
+Construye las imágenes Docker con arquitectura de producción (linux/amd64).
+
+Sube las imágenes con el tag :latest a sus respectivos almacenes ECR.
+
+Ejecuta un --force-new-deployment en AWS ECS Fargate, refrescando los contenedores en caliente y sin caídas de servicio.
+
+🌟 Buenas Prácticas DevOps Incluidas
+Docker Multi-Stage Builds: Los Dockerfiles dividen la etapa de compilación (maven:3.9-eclipse-temurin) de la de ejecución (eclipse-temurin:21-jdk), reduciendo drásticamente el tamaño de la imagen final.
+
+Seguridad de Procesos (No-Root): Los contenedores Java no se ejecutan como root. Se crea explícitamente el usuario de sistema duocuser para mitigar vulnerabilidades de inyección de procesos.
+
+Acceso Restringido a Base de Datos: Los contenedores backend no utilizan el usuario root de MySQL. Interactúan única y exclusivamente a través de un usuario específico con permisos limitados: innovatech_user_db.
+
+Configuración como Código (IaC): Sin configuraciones manuales volátiles en la consola web; todo es rastreable y auditable desde el repositorio.
+
+📈 Próximos Pasos (Cómo Extender este Proyecto)
+Persistencia Cloud Avanzada: Migrar el MySQL de la instancia EC2 hacia un servicio administrado como Amazon RDS para delegar los backups y la alta disponibilidad.
+
+Capa de Seguridad SSL/TLS: Configurar certificados HTTPS en el Application Load Balancer (ALB) para cifrar el tráfico web de extremo a extremo.
+
+Monitoreo Centralizado y Alertas: Integrar AWS CloudWatch con alarmas SNS para notificar al equipo por correo si el consumo de CPU supera el 80% o si las APIs registran caídas.
+
+
+***
+
+### 📝 Resumen de dónde se colocaron las comillas e hilos de formato:
+* **Comillas invertidas simples (\`texto\`):** Se usaron para nombres de archivos (`main.tf`, `ci.yml`), comandos cortos (`aws configure`), variables de entorno (`AWS_ACCESS_KEY_ID`), usuarios de bases de datos (`innovatech_user_db`) y nombres de servicios (`mysql`). Esto hace que resalten dentro de los párrafos.
+* **Bloques de código con tres comillas invertidas (\`\`\`bash ... \`\`\`):** Se usaron para agrupar todas las secuencias de comandos de consola de manera limpia y con resaltado de sintaxis para terminales Linux/Windows.
+* **Tablas de Markdown:** Se usaron para ordenar la sección de "Arquitectura de Contenedores" de modo que las tecnologías y sus roles queden legibles en una sola mirada.
