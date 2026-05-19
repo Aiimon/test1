@@ -135,7 +135,7 @@ Validación estática de la interfaz del Frontend.
 Compilación y testeo del backend de Ventas (Java).
 
 Compilación y testeo del backend de Despachos (Java).
-```
+
 🚀 2. Despliegue Continuo (CD) - Rama main
 Al realizar un merge exitoso hacia main, el pipeline cd.yml toma el control de forma autónoma:
 
@@ -146,6 +146,7 @@ Construye las imágenes Docker con arquitectura de producción (linux/amd64).
 Sube las imágenes con el tag :latest a sus respectivos almacenes ECR.
 
 Ejecuta un --force-new-deployment en AWS ECS Fargate, refrescando los contenedores en caliente y sin caídas de servicio.
+```
 
 🌟 Buenas Prácticas DevOps Incluidas
 Docker Multi-Stage Builds: Los Dockerfiles dividen la etapa de compilación (maven:3.9-eclipse-temurin) de la de ejecución (eclipse-temurin:21-jdk), reduciendo drásticamente el tamaño de la imagen final.
