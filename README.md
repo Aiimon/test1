@@ -15,7 +15,7 @@ Este proyecto automatiza por completo el ciclo de vida de la aplicación **Innov
 innovatech-project/
 ├── .github/
 │   └── workflows/
-│       ├── ci.yml             # Pipeline de Integración Continuada (Validación)
+│       ├── ci.yml             # Pipeline de Integración Continua (Validación)
 │       └── cd.yml             # Pipeline de Despliegue Continuo (Producción AWS)
 ├── back-ventas/               # Microservicio de Ventas (Java / Spring Boot)
 │   ├── Springboot-API-REST/
@@ -25,6 +25,11 @@ innovatech-project/
 │   └── Dockerfile
 ├── front_despacho/            # Interfaz de Usuario (Node.js / React)
 │   └── Dockerfile
+├── infra/                     # Infraestructura como Código (IaC con Terraform)
+│   ├── main.tf                # Definición de recursos (VPC, ECS, ECR, Fargate)
+│   ├── variables.tf           # Variables de configuración del entorno
+│   ├── outputs.tf             # Datos de salida (IPs, DNS, ARNs del clúster)
+│   └── terraform.tfvars       # Valores de las variables de ambiente
 ├── docker-compose.yml         # Orquestación para Entorno de Desarrollo Local
 └── README.md
 ```
