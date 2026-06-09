@@ -10,6 +10,15 @@ terraform {
 provider "aws" {
     region = var.aws_region
 }
+data "aws_ami" "amazon_linux" {
+    most_recent = true
+    owners      = ["amazon"]
+
+    filter {
+        name   = "name"
+        values = ["al2023-ami-*-x86_64"]
+    }
+}
 
 /*----------Data de los Repositorios----------*/
 data "aws_ecr_repository" "backend_ventas_repo" {
@@ -412,24 +421,32 @@ resource "aws_cloudwatch_log_group" "ecs_logs" {
     retention_in_days = 7
 }
 /*----------ECS Cluster----------*/
-resource "aws_ecs_cluster" "main_cluster" {
+resource "aws_eks_cluster" "main_cluster" {
     name = "innovatech-cluster"
+    role_arn = data.aws_iam_role.lab_role.arn
+    vpc_config {
+        subnet_ids = [aws_subnet.public_subnet.id,
+                      aws_subnet.public_subnet_2.id]
+
+    }
+}
+resource "aws_eks_node_group" "workers" {
+    cluster_name = aws_eks_cluster.main_cluster.name
+    node_group_name = "workers"
+    node_role_arn = data.aws_iam_role.lab_role.arn
+    subnet_ids = [aws_subnet.public_subnet.id,
+                  aws_subnet.public_subnet_2.id]
+    scaling_config {
+        desired_size = 2
+        max_size = 3
+        min_size = 1
+    }
 }
 /*----------IAM Role----------*/
 data "aws_iam_role" "lab_role" {
     name = "LabRole"
 }
 /*----------MySQL EC2----------*/
-data "aws_ami" "amazon_linux" {
-    most_recent = true
-    owners      = ["amazon"]
-
-    filter {
-        name   = "name"
-        values = ["al2023-ami-*-x86_64"]
-    }
-}
-
 resource "aws_instance" "innovatech_db" {
     ami             = data.aws_ami.amazon_linux.id
     instance_type   = "t3.micro"
