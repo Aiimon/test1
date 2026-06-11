@@ -2,20 +2,20 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: backend_ventas
+  name: backend-ventas
 spec:
   replicas: 3
   selector:
     matchLabels:
-      app: backend_ventas
+      app: backend-ventas
   template:
     metadata:
       labels:
-        app: backend_ventas
+        app: backend-ventas
     spec:
       containers:
-        - name: backend_ventas
-          image: devops-ev2-itech-backend_ventas:latest
+        - name: backend-ventas
+          image: devops-ev2-itech-backend-ventas:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8081
@@ -31,10 +31,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: backend_ventas
+  name: backend-ventas
 spec:
   selector:
-    app: backend_ventas
+    app: backend-ventas
   ports:
     - port: 8081
       targetPort: 8081

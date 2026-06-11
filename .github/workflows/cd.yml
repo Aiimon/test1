@@ -99,13 +99,13 @@ jobs:
 
       - name: Actualizar el nombre de la imagen de Backend ventas
         run: |
-          kubectl set image deployment/backend_ventas \
-            backend_ventas=$BACKEND_VENTAS_ECR:${GITHUB_SHA}
+          kubectl set image deployment/backend-ventas \
+            backend-ventas=$BACKEND_VENTAS_ECR:${GITHUB_SHA}
       
       - name: Actualizar el nombre de la imagen de Backend despacho
         run: |
-          kubectl set image deployment/backend_despacho \
-            backend_despacho=$BACKEND_DESPACHO_ECR:${GITHUB_SHA}
+          kubectl set image deployment/backend-despacho \
+            backend-despacho=$BACKEND_DESPACHO_ECR:${GITHUB_SHA}
       
       - name: Actualizar el nombre de la imagen de Frontend
         run: |
@@ -115,11 +115,11 @@ jobs:
 #----------------------------------------------------
       - name: Esperar despliegue del Backend ventas
         run: |
-          kubectl rollout status deployment/backend_ventas
+          kubectl rollout status deployment/backend-ventas
 
       - name: Esperar despliegue del Backend despacho
         run: |
-          kubectl rollout status deployment/backend_despacho
+          kubectl rollout status deployment/backend-despacho
 
       - name: Esperar despliegue del Frontend
         run: |

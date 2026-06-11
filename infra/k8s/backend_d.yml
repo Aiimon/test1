@@ -2,19 +2,19 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: backend_despacho
+  name: backend-despacho
 spec:
   replicas: 3
   selector:
     matchLabels:
-      app: backend_despacho
+      app: backend-despacho
   template:
     metadata:
       labels:
-        app: backend_despacho
+        app: backend-despacho
     spec:
       containers:
-        - name: backend_despacho
+        - name: backend-despacho
           image: devops-ev2-itech-backend_api:latest
           imagePullPolicy: Always
           ports:
@@ -31,10 +31,10 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: backend_despacho
+  name: backend-despacho
 spec:
   selector:
-    app: backend_despacho
+    app: backend-despacho
   ports:
     - port: 8080
       targetPort: 8080
