@@ -1,0 +1,41 @@
+#DEPLOYMENT: configuraciones para que funcione.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend_ventas
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: backend_ventas
+  template:
+    metadata:
+      labels:
+        app: backend_ventas
+    spec:
+      containers:
+        - name: backend_ventas
+          image: devops-ev2-itech-backend_ventas:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8081
+          env:
+            - name: SPRING_DATASOURCE_URL
+              value: jdbc:mysql://mysql:3306/innovatech_db
+            - name: SPRING_DATASOURCE_USERNAME
+              value: root
+            - name: SPRING_DATASOURCE_PASSWORD
+              value: root
+---
+#SERVICE: levantamiento del contenedor y su orquestación.
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend_ventas
+spec:
+  selector:
+    app: backend_ventas
+  ports:
+    - port: 8081
+      targetPort: 8081
+  type: ClusterIP

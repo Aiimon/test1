@@ -13,14 +13,29 @@ provider "aws" {
 
 #Vamos a crear el ECR: 3 repositorios
 resource "aws_ecr_repository" "backend_ventas" {
-  name = "${var.nombre_proyecto}-backend_ventas"
-  force_delete = true
+  name              = "devops-ev2-itech-backend_ventas"
+  tags = { Name     = "devops-ev2-itech-backend_ventas"}  
+  force_delete      = true
+  
+  image_scanning_configuration {
+    scan_on_push    = true
+  }
 }
 resource "aws_ecr_repository" "backend_api" {
-  name = "${var.nombre_proyecto}-backend_api"
-  force_delete = true
+  name              = "devops-ev2-itech-backend_api"
+  tags = { Name     = "devops-ev2-itech-backend_api"}  
+  force_delete      = true
+
+  image_scanning_configuration {
+    scan_on_push    = true
+  }
 }
 resource "aws_ecr_repository" "frontend" {
-  name = "${var.nombre_proyecto}-frontend"
-  force_delete = true
+  name              = "devops-ev2-itech-frontend"
+  tags = { Name     = "devops-ev2-itech-frontend"}  
+  force_delete      = true
+
+  image_scanning_configuration {
+    scan_on_push    = true
+  }
 }
