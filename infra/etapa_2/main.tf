@@ -57,20 +57,6 @@ resource "aws_subnet" "pb_subnet_02" {
     tags = { Name           = "public-subnet-2" }
 }
 
-resource "aws_subnet" "pr_subnet_01" {
-    vpc_id                  = aws_vpc.main_vpc.id
-    cidr_block              = "10.0.2.0/24"
-    availability_zone       = "${var.aws_region}b"
-    tags = { Name           = "private-subnet" }
-}
-
-resource "aws_subnet" "pr_subnet_02" {
-    vpc_id                  = aws_vpc.main_vpc.id
-    cidr_block              = "10.0.4.0/24"
-    availability_zone       = "${var.aws_region}a"
-    tags = { Name           = "private-subnet-2" }
-}
-
 resource "aws_internet_gateway" "igw" {
     vpc_id                  = aws_vpc.main_vpc.id
     tags = { Name           = "innovatech-igw" }
@@ -91,27 +77,8 @@ resource "aws_route_table_association" "public_asso_01" {
 }
 
 resource "aws_route_table_association" "public_asso_02" {
-    subnet_id               = aws_subnet.p_subnet_02.id
+    subnet_id               = aws_subnet.pb_subnet_02.id
     route_table_id          = aws_route_table.public_rt.id
-}
-
-resource "aws_route_table" "private_rt" {
-    vpc_id                  = aws_vpc.main_vpc.id
-    route {
-        cidr_block          = "0.0.0.0/0"
-        nat_gateway_id      = aws_nat_gateway.nat.id
-    }
-    tags = { Name           = "private-rt" }
-}
-
-resource "aws_route_table_association" "private_asso_01" {
-    subnet_id               = aws_subnet.pr_subnet_01.id
-    route_table_id          = aws_route_table.private_rt.id
-}
-
-resource "aws_route_table_association" "private_asso_02" {
-    subnet_id               = aws_subnet.pr_subnet_02.id
-    route_table_id          = aws_route_table.private_rt.id
 }
 
 //EKS y Node Group_______________________________________________________
@@ -127,7 +94,7 @@ resource "aws_eks_cluster" "eks_cluster" {
 resource "aws_eks_node_group" "workers" {
     cluster_name            = aws_eks_cluster.eks_cluster.name
     node_group_name         = "workers"
-    node_role_arn           = data.aws_iam_role.labrole_it.name
+    node_role_arn           = data.aws_iam_role.labrole_it.arn
     subnet_ids = [aws_subnet.pb_subnet_01.id,
                   aws_subnet.pb_subnet_02.id]
     scaling_config {
@@ -139,13 +106,20 @@ resource "aws_eks_node_group" "workers" {
     capacity_type           = "ON_DEMAND"
 }
 
-//DATA de los repositorios_______________________________________________
-data "aws_ecr_repository" "backend_ventas_repo" {
-  name = "devops-ev2-itech-backend_ventas"
+####
+
+output "cluster_name" {
+    value = aws_eks_cluster.eks_cluster.name
 }
-data "aws_ecr_repository" "backend_despacho_repo" {
-  name = "devops-ev2-itech-backend_api"
+output "cluster_endpoint" {
+    value = aws_eks_cluster.eks_cluster.endpoint
 }
-data "aws_ecr_repository" "frontend_repo" {
-  name = "devops-ev2-itech-frontend"
+output "backend_ventas_ecr_url" {
+    value = data.aws_ecr_repository.backend_ventas_repo.repository_url
+}
+output "backend_despacho_ecr_url" {
+    value = data.aws_ecr_repository.backend_despacho_repo.repository_url
+}
+output "frontend_ecr_url" {
+    value = data.aws_ecr_repository.frontend_repo.repository_url
 }
