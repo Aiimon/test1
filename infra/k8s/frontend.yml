@@ -1,0 +1,35 @@
+#DEPLOYMENT: configuraciones para que funcione.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: devops-ev2-itech-frontend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+---
+#SERVICE: levantamiento del contenedor y su orquestación.
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend 
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80
+      nodePort: 30080
+  type: LoadBalancer

@@ -1,20 +1,19 @@
-name: Deploy innovatech en la nube
+name: Deploy innovatech en AWS con EKS
 
 on:
   push:
     branches:
-      - main
-
-env:
-  AWS_REGION: us-east-1
-  ECS_CLUSTER: innovatech-cluster
+      - deploy
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    env:
+      AWS_REGION: us-east-1
+      CLUSTER_NAME: innovatech_cluster
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Configurar credenciales de AWS
         uses: aws-actions/configure-aws-credentials@v2
@@ -26,64 +25,102 @@ jobs:
 
       - name: Login en ECR de AWS
         uses: aws-actions/amazon-ecr-login@v2
+#----------------------------------------------------
+
+      - name: Obtener el AWS account ID
+        run: |
+          echo "ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)" >> $GITHUB_ENV
+
+#----------------------------------------------------
+
+      - name: Vamos a crear las URL de los ECR
+        run: |
+          echo "BACKEND_VENTAS_ECR=${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/devops-ev2-itech-backend_ventas" >> $GITHUB_ENV
+          echo "BACKEND_DESPACHO_ECR=${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/devops-ev2-itech-backend_api" >> $GITHUB_ENV
+          echo "FRONTEND_ECR=${ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/devops-ev2-itech-frontend" >> $GITHUB_ENV
 
 #----------------------------------------------------
 
       - name: Build Backend de ventas
         run: |
-          docker build --no-cache --platform linux/amd64 \
-          -t ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_ventas:latest \
-          ./back-Ventas_SpringBoot/Springboot-API-REST
+          docker buildx build --platform linux/amd64 \
+            -t $BACKEND_VENTAS_ECR:${GITHUB_SHA} \
+            ./back-Ventas_SpringBoot/Springboot-API-REST \
+            --load
       
-      - name: Push Backend ventas
+      - name: Push Backend ventas al ECR
         run: |
-          docker push \
-          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_ventas:latest
+          docker push $BACKEND_VENTAS_ECR:${GITHUB_SHA}
 
 #----------------------------------------------------
 
       - name: Build Backend despacho
         run: |
-          docker build --no-cache --platform linux/amd64 \
-          -t ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_api:latest \
-          ./back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO
+          docker buildx build \
+            --platform linux/amd64 \
+            -t $BACKEND_DESPACHO_ECR:${GITHUB_SHA} \
+            ./back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO \
+            --load
 
-      - name: Push Backend despacho
+      - name: Push Backend despacho al ECR
         run: |
-          docker push \
-          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-backend_api:latest
+          docker push $BACKEND_DESPACHO_ECR:${GITHUB_SHA}
 
 #----------------------------------------------------
 
       - name: Build frontend
         run: |
-          docker build --no-cache --platform linux/amd64 \
-          -t ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-frontend:latest \
-          ./front_despacho
+          docker buildx build \
+          --platform linux/amd64 \
+          -t $FRONTEND_ECR:${GITHUB_SHA} \
+          ./front_despacho \
+          --load
 
-      - name: Push frontend
+      - name: Push frontend al ECR
         run: |
-          docker push \
-          ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.${{ env.AWS_REGION }}.amazonaws.com/devops-ev2-itech-frontend:latest
+          docker push $FRONTEND_ECR:${GITHUB_SHA}
 
 #----------------------------------------------------
-      - name: Redesplegar frontend
-        run: |
-          aws ecs update-service \
-          --cluster ${{ env.ECS_CLUSTER }} \
-          --service frontend-service \
-          --force-new-deployment
 
-      - name: Redesplegar backend despacho
-        run: |
-          aws ecs update-service \
-          --cluster ${{ env.ECS_CLUSTER }} \
-          --service backend-despacho-service \
-          --force-new-deployment
+      - name: Instalar Kubernetes
+        uses: azure/setup-kubectl@v4
 
-      - name: Redesplegar backend ventas
+      - name: Conectarse con EKS
         run: |
-          aws ecs update-service \
-          --cluster ${{ env.ECS_CLUSTER }} \
-          --service backend-ventas-service \
-          --force-new-deployment
+          aws eks update-kubeconfig \
+            --region $AWS_REGION \
+            --name $CLUSTER_NAME
+      
+      - name: Vamos a ejecutar el manifiesto de Kubernetes
+        run: |
+          kubectl apply -f infra/k8s/ 
+
+#----------------------------------------------------
+
+      - name: Actualizar el nombre de la imagen de Backend ventas
+        run: |
+          kubectl set image deployment/backend_ventas \
+            backend_ventas=$BACKEND_VENTAS_ECR:${GITHUB_SHA}
+      
+      - name: Actualizar el nombre de la imagen de Backend despacho
+        run: |
+          kubectl set image deployment/backend_despacho \
+            backend_despacho=$BACKEND_DESPACHO_ECR:${GITHUB_SHA}
+      
+      - name: Actualizar el nombre de la imagen de Frontend
+        run: |
+          kubectl set image deployment/frontend \
+            frontend=$FRONTEND_ECR:${GITHUB_SHA}
+      
+#----------------------------------------------------
+      - name: Esperar despliegue del Backend ventas
+        run: |
+          kubectl rollout status deployment/backend_ventas
+
+      - name: Esperar despliegue del Backend despacho
+        run: |
+          kubectl rollout status deployment/backend_despacho
+
+      - name: Esperar despliegue del Frontend
+        run: |
+          kubectl rollout status deployment/frontend

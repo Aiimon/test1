@@ -1,20 +1,15 @@
-output "frontend_subnet_id" {
-  value = aws_subnet.public_subnet.id
+output "cluster_name" {
+    value = aws_eks_cluster.eks_cluster.name
 }
-
-output "private_subnet_id" {
-  value = aws_subnet.private_subnet.id
+output "cluster_endpoint" {
+    value = aws_eks_cluster.eks_cluster.endpoint
 }
-
-output "backend_ventas_alb_dns" {
-    value = aws_lb.backend_ventas_alb.dns_name
+output "backend_ventas_ecr_url" {
+    value = aws_ecr_repository.backend_ventas_repo.repository_url
 }
-output "backend_despacho_alb_dns" {
-    value = aws_lb.backend_internal_alb.dns_name
+output "backend_despacho_ecr_url" {
+    value = aws_ecr_repository.backend_despacho_repo.repository_url
 }
-output "mysql_private_ip" {
-    value = aws_instance.innovatech_db.private_ip
-}
-output "frontend_url" {
-    value = aws_lb.frontend_alb.dns_name
+output "frontend_ecr_url" {
+    value = aws_ecr_repository.frontend_repo.repository_url
 }
