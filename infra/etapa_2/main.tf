@@ -82,6 +82,7 @@ resource "aws_route_table_association" "public_asso_02" {
 }
 
 //EKS y Node Group_______________________________________________________
+
 resource "aws_eks_cluster" "eks_cluster" {
     name                    = "innovatech_cluster"
     role_arn                = data.aws_iam_role.labrole_it.arn
@@ -104,22 +105,4 @@ resource "aws_eks_node_group" "workers" {
     }
     instance_types          = ["t3.medium"]
     capacity_type           = "ON_DEMAND"
-}
-
-####
-
-output "cluster_name" {
-    value = aws_eks_cluster.eks_cluster.name
-}
-output "cluster_endpoint" {
-    value = aws_eks_cluster.eks_cluster.endpoint
-}
-output "backend_ventas_ecr_url" {
-    value = data.aws_ecr_repository.backend_ventas_repo.repository_url
-}
-output "backend_despacho_ecr_url" {
-    value = data.aws_ecr_repository.backend_despacho_repo.repository_url
-}
-output "frontend_ecr_url" {
-    value = data.aws_ecr_repository.frontend_repo.repository_url
 }
