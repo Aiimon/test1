@@ -19,6 +19,12 @@ spec:
           imagePullPolicy: Always
           ports:
             - containerPort: 80
+          
+          env:
+            - name: BACKEND_VENTAS_URL
+              value: http://backend-ventas:8081/
+            - name: BACKEND_DESPACHO_URL
+              value: http://backend-despacho:8080/
 ---
 #SERVICE: levantamiento del contenedor y su orquestación.
 apiVersion: v1
